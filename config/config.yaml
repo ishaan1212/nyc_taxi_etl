@@ -1,0 +1,12 @@
+paths:
+  raw_data: data/raw
+  staging_data: data/staging
+  curated_data: data/curated
+
+dataset:
+  taxi_type: yellow
+  year: 2023
+  months:
+    - "01"
+    - "02"
+    - "03"
