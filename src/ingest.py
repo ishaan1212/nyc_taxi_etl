@@ -3,44 +3,90 @@ import duckdb
 import yaml
 
 
-def load_config():
-    with open("config/config.yaml", "r") as f:
-        return yaml.safe_load(f)
+def load_config(config_path: str = "config/config.yaml") -> dict:
+    with open(config_path, "r", encoding="utf-8") as file:
+        return yaml.safe_load(file)
 
 
-def get_files(raw_dir, taxi_type, year, months):
+def get_raw_files(raw_dir: str, taxi_type: str, year: int, months: list[str]) -> list[str]:
     files = []
-    for m in months:
-        file = Path(raw_dir) / f"{taxi_type}_tripdata_{year}-{m}.parquet"
-        if file.exists():
-            files.append(str(file))
+    for month in months:
+        filename = f"{taxi_type}_tripdata_{year}-{month}.parquet"
+        file_path = Path(raw_dir) / filename
+
+        if file_path.exists():
+            files.append(str(file_path))
         else:
-            print(f"Missing: {file}")
+            print(f"[WARNING] File not found: {file_path}")
+
     return files
 
 
-def inspect(files):
+def build_file_list_sql(file_paths: list[str]) -> str:
+    return ", ".join([f"'{file_path}'" for file_path in file_paths])
+
+
+def create_staging_dataset(file_paths: list[str], output_path: str) -> None:
+    if not file_paths:
+        raise ValueError("No parquet files found for ingestion.")
+
     con = duckdb.connect()
 
-    for f in files:
-        print(f"\n--- {f} ---")
+    files_sql = build_file_list_sql(file_paths)
 
-        df = con.execute(f"SELECT * FROM read_parquet('{f}') LIMIT 5").df()
-        print(df)
+    query = f"""
+    COPY (
+        SELECT
+            VendorID,
+            tpep_pickup_datetime,
+            tpep_dropoff_datetime,
+            passenger_count,
+            trip_distance,
+            RatecodeID,
+            PULocationID,
+            DOLocationID,
+            payment_type,
+            fare_amount,
+            extra,
+            mta_tax,
+            tip_amount,
+            tolls_amount,
+            improvement_surcharge,
+            total_amount,
+            CAST(tpep_pickup_datetime AS DATE) AS trip_date,
+            YEAR(tpep_pickup_datetime) AS pickup_year,
+            MONTH(tpep_pickup_datetime) AS pickup_month,
+            DATE_DIFF(
+                'minute',
+                tpep_pickup_datetime,
+                tpep_dropoff_datetime
+            ) AS trip_duration_minutes
+        FROM read_parquet([{files_sql}])
+        WHERE tpep_pickup_datetime IS NOT NULL
+          AND tpep_dropoff_datetime IS NOT NULL
+          AND tpep_dropoff_datetime >= tpep_pickup_datetime
+          AND trip_distance >= 0
+          AND fare_amount >= 0
+          AND total_amount >= 0
+    ) TO '{output_path}' (FORMAT PARQUET);
+    """
 
-        schema = con.execute(f"DESCRIBE SELECT * FROM read_parquet('{f}')").df()
-        print("\nSchema:")
-        print(schema)
+    con.execute(query)
+    print(f"[SUCCESS] Staging dataset written to: {output_path}")
 
 
 if __name__ == "__main__":
     config = load_config()
 
-    files = get_files(
-        config["paths"]["raw_data"],
-        config["dataset"]["taxi_type"],
-        config["dataset"]["year"],
-        config["dataset"]["months"]
-    )
+    raw_dir = config["paths"]["raw_data"]
+    staging_dir = Path(config["paths"]["staging_data"])
+    taxi_type = config["dataset"]["taxi_type"]
+    year = config["dataset"]["year"]
+    months = config["dataset"]["months"]
+    staging_file = config["outputs"]["staging_file"]
 
-    inspect(files)
+    staging_dir.mkdir(parents=True, exist_ok=True)
+    output_path = staging_dir / staging_file
+
+    parquet_files = get_raw_files(raw_dir, taxi_type, year, months)
+    create_staging_dataset(parquet_files, str(output_path))

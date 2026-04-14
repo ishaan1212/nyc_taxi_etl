@@ -10,3 +10,6 @@ dataset:
     - "01"
     - "02"
     - "03"
+
+outputs:
+  staging_file: yellow_taxi_staging.parquet
