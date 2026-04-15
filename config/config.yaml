@@ -13,3 +13,6 @@ dataset:
 
 outputs:
   staging_file: yellow_taxi_staging.parquet
+  daily_summary_file: daily_trip_summary.parquet
+  payment_summary_file: payment_type_summary.parquet
+  monthly_summary_file: pickup_month_summary.parquet
