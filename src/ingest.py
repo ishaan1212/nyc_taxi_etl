@@ -1,6 +1,10 @@
 from pathlib import Path
 import duckdb
 import yaml
+from src.utils import setup_logger
+
+
+logger = setup_logger()
 
 
 def load_config(config_path: str = "config/config.yaml") -> dict:
@@ -17,7 +21,7 @@ def get_raw_files(raw_dir: str, taxi_type: str, year: int, months: list[str]) ->
         if file_path.exists():
             files.append(str(file_path))
         else:
-            print(f"[WARNING] File not found: {file_path}")
+            logger.warning(f"File not found: {file_path}")
 
     return files
 
@@ -31,7 +35,6 @@ def create_staging_dataset(file_paths: list[str], output_path: str) -> None:
         raise ValueError("No parquet files found for ingestion.")
 
     con = duckdb.connect()
-
     files_sql = build_file_list_sql(file_paths)
 
     query = f"""
@@ -72,10 +75,12 @@ def create_staging_dataset(file_paths: list[str], output_path: str) -> None:
     """
 
     con.execute(query)
-    print(f"[SUCCESS] Staging dataset written to: {output_path}")
+    logger.info(f"Staging dataset written to: {output_path}")
 
 
-if __name__ == "__main__":
+def run_ingestion() -> None:
+    logger.info("Starting ingestion step")
+
     config = load_config()
 
     raw_dir = config["paths"]["raw_data"]
@@ -90,3 +95,9 @@ if __name__ == "__main__":
 
     parquet_files = get_raw_files(raw_dir, taxi_type, year, months)
     create_staging_dataset(parquet_files, str(output_path))
+
+    logger.info("Ingestion step completed successfully")
+
+
+if __name__ == "__main__":
+    run_ingestion()

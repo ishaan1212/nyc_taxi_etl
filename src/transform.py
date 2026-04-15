@@ -1,6 +1,10 @@
 from pathlib import Path
 import duckdb
 import yaml
+from src.utils import setup_logger
+
+
+logger = setup_logger()
 
 
 def load_config(config_path: str = "config/config.yaml") -> dict:
@@ -52,10 +56,12 @@ def write_transformed_dataset(staging_file_path: str, transformed_output_path: s
     """
 
     con.execute(query)
-    print(f"[SUCCESS] Transformed dataset written to: {transformed_output_path}")
+    logger.info(f"Transformed dataset written to: {transformed_output_path}")
 
 
-if __name__ == "__main__":
+def run_transformation() -> None:
+    logger.info("Starting transformation step")
+
     config = load_config()
 
     staging_file = Path(config["paths"]["staging_data"]) / config["outputs"]["staging_file"]
@@ -64,3 +70,9 @@ if __name__ == "__main__":
 
     transformed_output = curated_dir / "yellow_taxi_transformed.parquet"
     write_transformed_dataset(str(staging_file), str(transformed_output))
+
+    logger.info("Transformation step completed successfully")
+
+
+if __name__ == "__main__":
+    run_transformation()

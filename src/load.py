@@ -1,6 +1,10 @@
 from pathlib import Path
 import duckdb
 import yaml
+from src.utils import setup_logger
+
+
+logger = setup_logger()
 
 
 def load_config(config_path: str = "config/config.yaml") -> dict:
@@ -28,7 +32,7 @@ def write_daily_summary(transformed_file_path: str, output_file_path: str) -> No
     """
 
     con.execute(query)
-    print(f"[SUCCESS] Daily summary written to: {output_file_path}")
+    logger.info(f"Daily summary written to: {output_file_path}")
 
 
 def write_payment_type_summary(transformed_file_path: str, output_file_path: str) -> None:
@@ -49,7 +53,7 @@ def write_payment_type_summary(transformed_file_path: str, output_file_path: str
     """
 
     con.execute(query)
-    print(f"[SUCCESS] Payment summary written to: {output_file_path}")
+    logger.info(f"Payment summary written to: {output_file_path}")
 
 
 def write_monthly_summary(transformed_file_path: str, output_file_path: str) -> None:
@@ -71,10 +75,12 @@ def write_monthly_summary(transformed_file_path: str, output_file_path: str) -> 
     """
 
     con.execute(query)
-    print(f"[SUCCESS] Monthly summary written to: {output_file_path}")
+    logger.info(f"Monthly summary written to: {output_file_path}")
 
 
-if __name__ == "__main__":
+def run_load() -> None:
+    logger.info("Starting load step")
+
     config = load_config()
 
     curated_dir = Path(config["paths"]["curated_data"])
@@ -89,3 +95,9 @@ if __name__ == "__main__":
     write_daily_summary(str(transformed_file), str(daily_summary_file))
     write_payment_type_summary(str(transformed_file), str(payment_summary_file))
     write_monthly_summary(str(transformed_file), str(monthly_summary_file))
+
+    logger.info("Load step completed successfully")
+
+
+if __name__ == "__main__":
+    run_load()

@@ -1,6 +1,10 @@
 from pathlib import Path
 import duckdb
 import yaml
+from src.utils import setup_logger
+
+
+logger = setup_logger()
 
 
 def load_config(config_path: str = "config/config.yaml") -> dict:
@@ -14,16 +18,13 @@ def file_must_exist(file_path: Path) -> None:
 
 
 def validate_row_count(con: duckdb.DuckDBPyConnection, file_path: str, dataset_name: str) -> None:
-    query = f"""
-    SELECT COUNT(*) AS row_count
-    FROM read_parquet('{file_path}')
-    """
+    query = f"SELECT COUNT(*) AS row_count FROM read_parquet('{file_path}')"
     row_count = con.execute(query).fetchone()[0]
 
     if row_count <= 0:
         raise ValueError(f"{dataset_name} has no rows.")
 
-    print(f"[PASS] {dataset_name}: row count = {row_count}")
+    logger.info(f"[PASS] {dataset_name}: row count = {row_count}")
 
 
 def validate_required_columns(
@@ -40,7 +41,7 @@ def validate_required_columns(
     if missing_columns:
         raise ValueError(f"{dataset_name} is missing required columns: {missing_columns}")
 
-    print(f"[PASS] {dataset_name}: required columns are present")
+    logger.info(f"[PASS] {dataset_name}: required columns are present")
 
 
 def validate_no_nulls_in_columns(
@@ -60,7 +61,7 @@ def validate_no_nulls_in_columns(
         if null_count > 0:
             raise ValueError(f"{dataset_name}: column '{column}' contains {null_count} null values")
 
-        print(f"[PASS] {dataset_name}: column '{column}' has no nulls")
+        logger.info(f"[PASS] {dataset_name}: column '{column}' has no nulls")
 
 
 def validate_non_negative_columns(
@@ -80,7 +81,7 @@ def validate_non_negative_columns(
         if invalid_count > 0:
             raise ValueError(f"{dataset_name}: column '{column}' contains {invalid_count} negative values")
 
-        print(f"[PASS] {dataset_name}: column '{column}' has no negative values")
+        logger.info(f"[PASS] {dataset_name}: column '{column}' has no negative values")
 
 
 def validate_positive_columns(
@@ -100,7 +101,7 @@ def validate_positive_columns(
         if invalid_count > 0:
             raise ValueError(f"{dataset_name}: column '{column}' contains {invalid_count} non-positive values")
 
-        print(f"[PASS] {dataset_name}: column '{column}' contains only positive values")
+        logger.info(f"[PASS] {dataset_name}: column '{column}' contains only positive values")
 
 
 def validate_transformed_dataset(con: duckdb.DuckDBPyConnection, file_path: Path) -> None:
@@ -173,7 +174,9 @@ def validate_monthly_summary(con: duckdb.DuckDBPyConnection, file_path: Path) ->
     validate_non_negative_columns(con, str(file_path), dataset_name, ["total_revenue"])
 
 
-if __name__ == "__main__":
+def run_validation() -> None:
+    logger.info("Starting validation step")
+
     config = load_config()
     curated_dir = Path(config["paths"]["curated_data"])
 
@@ -189,4 +192,8 @@ if __name__ == "__main__":
     validate_payment_summary(con, payment_summary_file)
     validate_monthly_summary(con, monthly_summary_file)
 
-    print("\n[SUCCESS] All validation checks passed.")
+    logger.info("Validation step completed successfully")
+
+
+if __name__ == "__main__":
+    run_validation()
